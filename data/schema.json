@@ -1,0 +1,38 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": ["cuisine", "rating", "price_range", "highlights", "sentiment", "recommended"],
+  "properties": {
+    "cuisine": {
+      "type": "string",
+      "description": "Primary cuisine type (e.g., Italian, Japanese, Mexican, American, etc.)"
+    },
+    "rating": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5,
+      "description": "Overall rating from 1 (terrible) to 5 (excellent)"
+    },
+    "price_range": {
+      "type": "string",
+      "enum": ["$", "$$", "$$$", "$$$$"],
+      "description": "Price range from $ (cheap) to $$$$ (fine dining)"
+    },
+    "highlights": {
+      "type": "array",
+      "items": {"type": "string"},
+      "minItems": 1,
+      "description": "Notable dishes, features, or aspects mentioned in the review"
+    },
+    "sentiment": {
+      "type": "string",
+      "enum": ["positive", "negative", "mixed"],
+      "description": "Overall sentiment of the review"
+    },
+    "recommended": {
+      "type": "boolean",
+      "description": "Whether the reviewer would recommend this restaurant"
+    }
+  },
+  "additionalProperties": false
+}

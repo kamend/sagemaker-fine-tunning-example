@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Review Analyzer</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f1117;
+      color: #e0e0e0;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+    .container {
+      max-width: 720px;
+      width: 100%;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      margin-bottom: 0.25rem;
+      color: #fff;
+    }
+
+    .subtitle {
+      color: #888;
+      font-size: 0.85rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .endpoint-badge {
+      display: inline-block;
+      background: #1a1d27;
+      border: 1px solid #2a2d37;
+      border-radius: 6px;
+      padding: 0.35rem 0.75rem;
+      font-size: 0.75rem;
+      font-family: monospace;
+      color: #8b8fa3;
+      margin-bottom: 1.5rem;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 140px;
+      background: #1a1d27;
+      border: 1px solid #2a2d37;
+      border-radius: 8px;
+      padding: 1rem;
+      color: #e0e0e0;
+      font-size: 0.9rem;
+      font-family: inherit;
+      line-height: 1.5;
+      resize: vertical;
+      transition: border-color 0.2s;
+    }
+
+    textarea:focus {
+      outline: none;
+      border-color: #5b6abf;
+    }
+
+    textarea::placeholder { color: #555; }
+
+    button {
+      margin-top: 0.75rem;
+      padding: 0.6rem 1.5rem;
+      background: #5b6abf;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    button:hover { background: #6b7ad0; }
+    button:disabled { background: #3a3d4a; color: #666; cursor: not-allowed; }
+
+    .result-section {
+      margin-top: 1.5rem;
+      display: none;
+    }
+
+    .result-section.visible { display: block; }
+
+    .result-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #888;
+      margin-bottom: 0.5rem;
+    }
+
+    .analysis-card {
+      background: #1a1d27;
+      border: 1px solid #2a2d37;
+      border-radius: 8px;
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+    }
+
+    .analysis-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+
+    .analysis-field .label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #666;
+      margin-bottom: 0.2rem;
+    }
+
+    .analysis-field .value {
+      font-size: 0.95rem;
+      color: #e0e0e0;
+    }
+
+    .highlights-list {
+      list-style: none;
+      padding: 0;
+      margin-top: 0.75rem;
+    }
+
+    .highlights-list li {
+      padding: 0.25rem 0;
+      font-size: 0.85rem;
+      color: #b0b4c8;
+    }
+
+    .highlights-list li::before {
+      content: "·";
+      color: #5b6abf;
+      font-weight: bold;
+      margin-right: 0.5rem;
+    }
+
+    .sentiment-positive { color: #4ade80; }
+    .sentiment-negative { color: #f87171; }
+    .sentiment-mixed { color: #fbbf24; }
+
+    .raw-json {
+      background: #12141c;
+      border: 1px solid #2a2d37;
+      border-radius: 8px;
+      padding: 1rem;
+      font-family: monospace;
+      font-size: 0.8rem;
+      color: #8b8fa3;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+
+    .error-msg {
+      background: #2a1215;
+      border: 1px solid #5c2328;
+      border-radius: 8px;
+      padding: 1rem;
+      color: #f87171;
+      font-size: 0.85rem;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid #666;
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      margin-right: 0.5rem;
+      vertical-align: middle;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .toggle-raw {
+      background: none;
+      border: none;
+      color: #5b6abf;
+      font-size: 0.75rem;
+      cursor: pointer;
+      padding: 0;
+      margin-top: 0.75rem;
+    }
+
+    .toggle-raw:hover { color: #6b7ad0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Review Analyzer</h1>
+    <p class="subtitle">Qwen2.5-3B fine-tuned on restaurant reviews</p>
+    <div class="endpoint-badge">{{ endpoint_name }}</div>
+
+    <form id="review-form">
+      <textarea id="review-input" placeholder="Paste a restaurant review here...">Amazing sushi spot! The omakase was incredible - fresh fish, creative presentations, and the chef was so friendly. It's definitely on the pricier side at about $150 per person, but absolutely worth every penny. The sake selection was also top-notch. Only downside was the 2-week wait for a reservation.</textarea>
+      <br>
+      <button type="submit" id="submit-btn">Analyze Review</button>
+    </form>
+
+    <div class="result-section" id="result-section">
+      <div class="result-label">Analysis</div>
+      <div id="result-content"></div>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('review-form');
+    const btn = document.getElementById('submit-btn');
+    const resultSection = document.getElementById('result-section');
+    const resultContent = document.getElementById('result-content');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const review = document.getElementById('review-input').value.trim();
+      if (!review) return;
+
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span>Analyzing...';
+      resultSection.classList.remove('visible');
+
+      try {
+        const res = await fetch('/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ review })
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          resultContent.innerHTML = `<div class="error-msg">${data.error || 'Unknown error'}</div>`;
+        } else {
+          resultContent.innerHTML = renderAnalysis(data);
+        }
+      } catch (err) {
+        resultContent.innerHTML = `<div class="error-msg">Request failed: ${err.message}</div>`;
+      }
+
+      resultSection.classList.add('visible');
+      btn.disabled = false;
+      btn.textContent = 'Analyze Review';
+    });
+
+    function renderAnalysis(data) {
+      const analysis = data.parsed;
+      const raw = data.raw;
+
+      if (!analysis) {
+        return `
+          <div class="analysis-card">
+            <p style="color:#888;font-size:0.85rem;">Could not parse structured JSON from model response.</p>
+          </div>
+          <div class="raw-json">${escapeHtml(raw)}</div>`;
+      }
+
+      const sentimentClass = `sentiment-${analysis.sentiment || 'mixed'}`;
+      const highlights = (analysis.highlights || [])
+        .map(h => `<li>${escapeHtml(h)}</li>`).join('');
+
+      return `
+        <div class="analysis-card">
+          <div class="analysis-grid">
+            <div class="analysis-field">
+              <div class="label">Cuisine</div>
+              <div class="value">${escapeHtml(analysis.cuisine || '—')}</div>
+            </div>
+            <div class="analysis-field">
+              <div class="label">Rating</div>
+              <div class="value">${'★'.repeat(analysis.rating || 0)}${'☆'.repeat(5 - (analysis.rating || 0))}</div>
+            </div>
+            <div class="analysis-field">
+              <div class="label">Price Range</div>
+              <div class="value">${escapeHtml(analysis.price_range || '—')}</div>
+            </div>
+            <div class="analysis-field">
+              <div class="label">Sentiment</div>
+              <div class="value ${sentimentClass}">${escapeHtml(analysis.sentiment || '—')}</div>
+            </div>
+            <div class="analysis-field">
+              <div class="label">Recommended</div>
+              <div class="value">${analysis.recommended ? 'Yes' : 'No'}</div>
+            </div>
+          </div>
+          ${highlights ? `
+            <div class="analysis-field" style="margin-top:1rem;">
+              <div class="label">Highlights</div>
+              <ul class="highlights-list">${highlights}</ul>
+            </div>` : ''}
+        </div>
+        <button class="toggle-raw" onclick="this.nextElementSibling.style.display = this.nextElementSibling.style.display === 'none' ? 'block' : 'none'">Toggle raw response</button>
+        <div class="raw-json" style="display:none">${escapeHtml(raw)}</div>`;
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+  </script>
+</body>
+</html>
